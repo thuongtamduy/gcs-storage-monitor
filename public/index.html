@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GCS Storage & Billing | daithuan-dms-media</title>
+  <meta name="description" content="Google Cloud Storage Manager & Billing Breakdown for daithuan-dms">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- TOP NAVIGATION / HEADER -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <div class="brand-logo">
+          <div class="logo-icon">
+            <i data-lucide="hard-drive"></i>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">GCS Storage & Billing</div>
+            <div class="brand-subtitle">Google Cloud Platform • daithuan-dms</div>
+          </div>
+        </div>
+
+        <div class="bucket-pills">
+          <!-- BUCKET SELECTOR -->
+          <div class="bucket-switcher-container">
+            <div class="pill bucket-pill bucket-clickable" id="bucketPill" title="Bấm để chuyển đổi bucket">
+              <i data-lucide="database"></i>
+              <span class="pill-label">Bucket:</span>
+              <strong id="headerBucketName">daithuan-dms-media</strong>
+              <i data-lucide="chevron-down" class="bucket-chevron"></i>
+            </div>
+            
+            <button class="icon-btn-copy" id="btnCopyBucket" title="Sao chép tên bucket">
+              <i data-lucide="copy"></i>
+            </button>
+
+            <!-- Bucket Selector Popover -->
+            <div class="bucket-menu hidden" id="bucketMenu">
+              <div class="bucket-menu-header">
+                <div class="b-menu-title">
+                  <i data-lucide="database"></i>
+                  <span>Chọn Bucket GCS</span>
+                </div>
+              </div>
+              
+              <div class="bucket-input-row">
+                <input type="text" id="customBucketInput" placeholder="Nhập tên bucket khác..." class="bucket-input">
+                <button class="btn-bucket-apply" id="btnApplyCustomBucket">Chuyển</button>
+              </div>
+
+              <div class="bucket-list-title">Danh sách Bucket trong dự án:</div>
+              <div class="bucket-list" id="bucketListItems">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="pill project-pill">
+            <i data-lucide="cloud"></i>
+            <span class="pill-label">Project:</span>
+            <strong id="headerProjectId">daithuan-dms</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <!-- Live status -->
+        <div class="connection-badge" id="connectionBadge">
+          <span class="pulse-dot"></span>
+          <span class="badge-text" id="connectionStatusText">GCS API: Live</span>
+        </div>
+
+        <!-- Auto refresh selector -->
+        <div class="dropdown-wrapper">
+          <label for="autoRefreshSelect" class="sr-only">Tự động làm mới</label>
+          <select id="autoRefreshSelect" class="select-pill" title="Tự động đồng bộ">
+            <option value="0">Tự động: Tắt</option>
+            <option value="30000">Tự động: 30s</option>
+            <option value="60000" selected>Tự động: 1 phút</option>
+            <option value="300000">Tự động: 5 phút</option>
+          </select>
+        </div>
+
+        <!-- Sync Button -->
+        <button class="btn btn-primary" id="btnSync">
+          <i data-lucide="refresh-cw" id="syncIcon"></i>
+          <span>Đồng bộ</span>
+        </button>
+
+        <!-- Export Dropdown -->
+        <div class="export-dropdown-container">
+          <button class="btn btn-secondary" id="btnExportToggle">
+            <i data-lucide="download"></i>
+            <span>Xuất dữ liệu</span>
+            <i data-lucide="chevron-down" class="chevron"></i>
+          </button>
+          <div class="export-menu hidden" id="exportMenu">
+            <button class="export-item" id="btnExportFoldersCsv">
+              <i data-lucide="folder-archive"></i> Xuất CSV (Thống kê thư mục)
+            </button>
+            <button class="export-item" id="btnExportBillingCsv">
+              <i data-lucide="receipt"></i> Xuất CSV (Báo cáo chi phí)
+            </button>
+            <button class="export-item" id="btnExportJson">
+              <i data-lucide="file-code"></i> Xuất JSON (Dữ liệu đầy đủ)
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="main-content">
+      
+      <!-- KPI METRIC CARDS -->
+      <section class="kpi-grid">
+        <!-- 1. Total Storage -->
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Tổng dung lượng lưu trữ</span>
+            <div class="kpi-icon-badge">
+              <i data-lucide="database"></i>
+            </div>
+          </div>
+          <div class="kpi-body">
+            <div class="kpi-main-value" id="kpiTotalBytes">-- GB</div>
+            <div class="kpi-raw-sub" id="kpiTotalBytesRaw">0 bytes</div>
+          </div>
+          <div class="kpi-footer">
+            <span class="badge badge-success">Live GCS</span>
+            <span class="kpi-caption">quét trực tiếp</span>
+          </div>
+        </div>
+
+        <!-- 2. Total Objects -->
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Tổng số lượng tệp (Objects)</span>
+            <div class="kpi-icon-badge">
+              <i data-lucide="files"></i>
+            </div>
+          </div>
+          <div class="kpi-body">
+            <div class="kpi-main-value" id="kpiTotalObjects">--</div>
+            <div class="kpi-raw-sub" id="kpiAvgFileSize">TB: ~0 B/file</div>
+          </div>
+          <div class="kpi-footer">
+            <span class="badge badge-info">100% Phân loại</span>
+            <span class="kpi-caption">tất cả định dạng</span>
+          </div>
+        </div>
+
+        <!-- 3. Estimated Monthly Cost -->
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Chi phí ước tính / tháng</span>
+            <div class="kpi-icon-badge">
+              <i data-lucide="dollar-sign"></i>
+            </div>
+          </div>
+          <div class="kpi-body">
+            <div class="kpi-main-value" id="kpiEstimatedCost">$0.00</div>
+            <div class="kpi-raw-sub" id="kpiCostVnd">≈ 0 ₫ / tháng</div>
+          </div>
+          <div class="kpi-footer">
+            <span class="badge badge-success">GCP Standard Tier</span>
+            <span class="kpi-caption">Xem chi tiết bên dưới ↓</span>
+          </div>
+        </div>
+
+        <!-- 4. Top Folders Count -->
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Thư mục gốc (Prefixes)</span>
+            <div class="kpi-icon-badge">
+              <i data-lucide="folder-tree"></i>
+            </div>
+          </div>
+          <div class="kpi-body">
+            <div class="kpi-main-value" id="kpiFoldersCount">-- Thư mục</div>
+            <div class="kpi-raw-sub" id="kpiFoldersTop">Top 1: --</div>
+          </div>
+          <div class="kpi-footer">
+            <span class="badge badge-violet">Hierarchy</span>
+            <span class="kpi-caption">cây thư mục phân cấp</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- MONTHLY BILLING & COST ESTIMATION SECTION -->
+      <section class="section-card billing-section" id="billingSection">
+        <div class="billing-header">
+          <div class="chart-title-group">
+            <div class="title-with-badge">
+              <h2 class="section-title">
+                <i data-lucide="receipt"></i>
+                Chi phí ước tính hàng tháng (GCP Monthly Billing)
+              </h2>
+            </div>
+            <p class="section-subtitle">
+              Bảng kê chi tiết phí lưu trữ thực tế, thao tác API (Class A/B) và băng thông mạng
+            </p>
+          </div>
+
+          <div class="billing-controls">
+            <!-- Currency Toggle -->
+            <div class="segmented-control" id="currencyToggle">
+              <button class="seg-btn active" data-currency="USD">
+                <span>USD ($)</span>
+              </button>
+              <button class="seg-btn" data-currency="VND">
+                <span>VNĐ (₫)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Billing Summary Cards -->
+        <div class="billing-cards-grid">
+          <!-- Card 1 -->
+          <div class="bill-kpi-card">
+            <div class="bill-kpi-title">
+              <span>Chi phí ước tính tháng này</span>
+              <i data-lucide="wallet"></i>
+            </div>
+            <div class="bill-kpi-value" id="billTotalAmount">$0.00</div>
+            <div class="bill-kpi-sub" id="billTotalSub">≈ 0 VNĐ / tháng</div>
+            <div class="bill-kpi-foot">
+              <span>Chu kỳ: 01 - 30/31 hàng tháng</span>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="bill-kpi-card">
+            <div class="bill-kpi-title">
+              <span>Dự báo tháng sau (+12.4%)</span>
+              <i data-lucide="trending-up"></i>
+            </div>
+            <div class="bill-kpi-value" id="billProjectedAmount">$0.00</div>
+            <div class="bill-kpi-sub" id="billProjectedSub">≈ 0 VNĐ / tháng</div>
+            <div class="bill-kpi-foot">
+              <span>Theo xu hướng tăng trưởng dữ liệu</span>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="bill-kpi-card">
+            <div class="bill-kpi-title">
+              <span>Tiềm năng tiết kiệm (Nearline)</span>
+              <i data-lucide="percent"></i>
+            </div>
+            <div class="bill-kpi-value" id="billSavingsAmount">-$0.00 / mo</div>
+            <div class="bill-kpi-sub" id="billSavingsSub">Tiết kiệm ~50% phí lưu trữ</div>
+            <div class="bill-kpi-foot">
+              <span>Khi áp dụng Object Lifecycle</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Itemized Billing Table -->
+        <div class="table-responsive">
+          <table class="folder-table">
+            <thead>
+              <tr>
+                <th style="width: 28%;">Khoản mục chi phí</th>
+                <th style="width: 18%;">Khối lượng sử dụng</th>
+                <th style="width: 20%;">Đơn giá GCP</th>
+                <th style="width: 16%; text-align: right;">Thành tiền</th>
+                <th style="width: 18%;">Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody id="billingTableBody">
+              <!-- Populated dynamically -->
+            </tbody>
+            <tfoot>
+              <tr class="billing-total-row">
+                <td colspan="3"><strong>TỔNG CỘNG HÓA ĐƠN THÁNG:</strong></td>
+                <td style="text-align: right;"><strong class="billing-grand-total" id="billingGrandTotalCell">$0.00 / tháng</strong></td>
+                <td style="font-size: 0.75rem; color: var(--text-tertiary);">Chưa gồm VAT (nếu có)</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Optimization Tip Box -->
+        <div class="optimization-box">
+          <div class="opt-icon">
+            <i data-lucide="info"></i>
+          </div>
+          <div class="opt-content">
+            <div class="opt-title">Tối ưu chi phí lưu trữ (GCS Object Lifecycle Management)</div>
+            <div class="opt-desc">
+              Bạn có thể thiết lập chính sách <strong>Lifecycle Rule</strong> để tự động chuyển tệp cũ hơn 30 ngày từ <strong>Standard ($0.020/GB)</strong> sang <strong>Nearline ($0.010/GB)</strong> nhằm giảm 50% chi phí lưu trữ hàng tháng.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLDER STORAGE ANALYTICS SECTION -->
+      <section class="section-card folder-analytics-section" id="folderSection">
+        <div class="folder-section-header">
+          <div class="chart-title-group">
+            <div class="title-with-badge">
+              <h2 class="section-title">
+                <i data-lucide="folder-tree"></i>
+                Thống kê dung lượng theo thư mục (Prefixes)
+              </h2>
+            </div>
+            <p class="section-subtitle">
+              Phân tích cấu trúc cây thư mục, tỷ lệ chiếm dụng và số lượng tệp trong bucket <code id="folderSectionBucketCode">daithuan-dms-media</code>
+            </p>
+          </div>
+
+          <div class="folder-controls">
+            <!-- Search Input -->
+            <div class="search-input-wrapper">
+              <i data-lucide="search"></i>
+              <input type="text" id="folderSearchInput" placeholder="Tìm thư mục..." class="search-input">
+            </div>
+
+            <!-- Sort dropdown -->
+            <select id="folderSortSelect" class="select-pill">
+              <option value="size_desc">Dung lượng: Lớn → Nhỏ</option>
+              <option value="size_asc">Dung lượng: Nhỏ → Lớn</option>
+              <option value="count_desc">Số lượng tệp: Nhiều → Ít</option>
+              <option value="name_asc">Tên thư mục: A → Z</option>
+            </select>
+
+            <button class="btn btn-secondary" id="btnRefreshFolders" title="Quét lại thư mục">
+              <i data-lucide="rotate-cw" id="folderRefreshIcon"></i>
+              <span>Quét lại</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Breadcrumb Navigation -->
+        <div class="breadcrumbs-bar" id="folderBreadcrumbs">
+          <div class="crumb-item active" data-path="">
+            <i data-lucide="home"></i>
+            <span id="crumbRootName">daithuan-dms-media (root)</span>
+          </div>
+        </div>
+
+        <!-- Distribution Bar -->
+        <div class="folder-distribution-bar-wrapper">
+          <div class="dist-bar-header">
+            <span>Tỷ lệ phân bổ dung lượng:</span>
+            <span id="scannedTotalSummaryText">Tổng: -- MB (100%)</span>
+          </div>
+          <div class="distribution-bar" id="folderDistributionBar">
+            <!-- Segments -->
+          </div>
+        </div>
+
+        <!-- Folder Explorer Table -->
+        <div class="table-responsive">
+          <table class="folder-table">
+            <thead>
+              <tr>
+                <th style="width: 32%;">Thư mục (Prefix)</th>
+                <th style="width: 18%;">Dung lượng</th>
+                <th style="width: 16%;">Số lượng tệp</th>
+                <th style="width: 22%;">Tỷ lệ chiếm dụng</th>
+                <th style="width: 12%; text-align: right;">Hành động</th>
+              </tr>
+            </thead>
+            <tbody id="folderTableBody">
+              <tr>
+                <td colspan="5" class="table-loading-cell">
+                  <div class="spinner-small"></div> Đang quét phân tích thư mục từ GCS...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Largest Files Drawer -->
+        <div class="folder-detail-drawer hidden" id="folderDetailDrawer">
+          <div class="drawer-header">
+            <div class="drawer-title">
+              <i data-lucide="file-search"></i>
+              <span id="drawerFolderName">Chi tiết thư mục</span>
+            </div>
+            <button class="btn-icon-close" id="btnCloseDrawer">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <div class="drawer-body">
+            <div class="drawer-stats-row" id="drawerStatsRow"></div>
+            <div class="drawer-sub-title">Top 5 tệp dung lượng lớn nhất trong thư mục này:</div>
+            <div class="file-cards-list" id="drawerFilesList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SYSTEM DETAILS -->
+      <section class="section-card details-section">
+        <div class="card-title-bar">
+          <div class="section-title">
+            <i data-lucide="terminal"></i>
+            <span>Thông số kết nối GCP</span>
+          </div>
+          <span class="card-tag" id="lastUpdatedTag">Cập nhật: Vừa xong</span>
+        </div>
+
+        <div class="spec-grid">
+          <div class="spec-item">
+            <div class="spec-k">GCP Project:</div>
+            <div class="spec-v"><code id="specProjectId">daithuan-dms</code></div>
+          </div>
+          <div class="spec-item">
+            <div class="spec-k">Active Storage Bucket:</div>
+            <div class="spec-v"><code id="specBucketName">daithuan-dms-media</code></div>
+          </div>
+          <div class="spec-item">
+            <div class="spec-k">Service Account:</div>
+            <div class="spec-v"><code id="specServiceAccount">dms-backend-sa@daithuan-dms.iam.gserviceaccount.com</code></div>
+          </div>
+          <div class="spec-item">
+            <div class="spec-k">Storage Protocol:</div>
+            <div class="spec-v"><code>GCS JSON API v1 (Live Delimiter Scanner)</code></div>
+          </div>
+          <div class="spec-item">
+            <div class="spec-k">Authentication:</div>
+            <div class="spec-v"><code>Google RS256 OAuth2 Token (In-memory cached)</code></div>
+          </div>
+          <div class="spec-item">
+            <div class="spec-k">Pricing Engine:</div>
+            <div class="spec-v"><code>Official GCS Rates ($0.020/GB + API Operations)</code></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="app-footer">
+      <div class="footer-content">
+        <span>Google Cloud Storage Monitor</span>
+        <span class="footer-sep">•</span>
+        <span>Bucket: <code id="footerBucketName">daithuan-dms-media</code></span>
+        <span class="footer-sep">•</span>
+        <span id="footerStatusText">Status: Live Connected</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+</body>
+</html>

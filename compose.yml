@@ -1,0 +1,17 @@
+services:
+  gcs-monitoring:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gcs-monitoring
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - PORT=3000
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/secrets/gc-key.json
+      - GCS_CREDENTIALS=/app/secrets/gc-key.json
+    volumes:
+      - ./secrets:/app/secrets:ro
